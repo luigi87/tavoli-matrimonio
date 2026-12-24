@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="it"><head><meta charset="utf-8"><title>Tavoli del matrimonio</title>
+<style data-app>body{margin:0;background:#f7cdd6;color:#3a0a1f;font:18px system-ui,sans-serif;text-align:center;padding:30vh 16px}</style></head>
+<body>Apro la sala…
+<script>
+{
+/* ---- dati: vivono nel progetto Google, mai su GitHub ---- */
+const run=(f,...a)=>new Promise((ok,no)=>google.script.run.withSuccessHandler(ok).withFailureHandler(e=>no({code:'unavailable',message:String(e)}))[f](...a));
+let docs={},rev=null,epoch=0,saving=0,queue=[],timer=0,polling=false;const subs=[];
+const primi="__DATI__";
+if(primi&&primi.rev){docs=JSON.parse(primi.docs);rev=primi.rev}
+const emit=()=>subs.forEach(f=>f());
+async function poll(){
+  if(polling||saving||queue.length||document.hidden)return;polling=true;const at=epoch;
+  try{const x=await run('leggi',rev);if(x&&at===epoch){docs=JSON.parse(x.docs);rev=x.rev;emit()}}catch{}
+  polling=false;
+}
+async function flush(){
+  if(saving)return;const q=queue;queue=[];if(!q.length)return;saving=1;epoch++;
+  try{await run('salva',JSON.stringify(q.map(x=>[x.k,x.v])));q.forEach(x=>x.v?docs[x.k]=x.v:delete docs[x.k]);saving=0;epoch++;q.forEach(x=>x.ok());emit()}
+  catch(e){saving=0;epoch++;q.forEach(x=>x.no(e))}
+  if(queue.length)flush();
+}
+const write=(k,v)=>new Promise((ok,no)=>{queue.push({k,v,ok,no});clearTimeout(timer);timer=setTimeout(flush,40)});
+const db={doc:k=>({set:v=>write(k,v),delete:()=>write(k,null)}),
+  collection:c=>({onSnapshot(f){const g=()=>f({docs:Object.keys(docs).filter(k=>k.startsWith(c+'/')).map(k=>({id:k.slice(c.length+1),data:()=>docs[k]})),metadata:{fromCache:false}});subs.push(g);if(rev!==null)g()}})};
+const downloads={async save({filename,data}){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type:'text/csv;charset=utf-8'}));a.download=filename;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),9000)}};
+window.claude={use:async n=>n==='db'?db:n==='downloads'?downloads:null};
+window.copyText=async t=>{try{await navigator.clipboard.writeText(t)}catch{const a=document.createElement('textarea');a.value=t;a.style.cssText='position:fixed;opacity:0';document.body.append(a);a.select();const ok=document.execCommand('copy');a.remove();if(!ok)throw 0}};
+poll();setInterval(poll,4000);
+
+/* ---- app: ultima versione da GitHub, altrimenti la copia di riserva ---- */
+const FONTE='https://raw.githubusercontent.com/luigi87/tavoli-matrimonio/main/index.html',RISERVA="__RISERVA__";
+let montata='',scartata='',nuova='',tocco=Date.now(),controllo=0;
+async function scarica(ms,cache){
+  const c=new AbortController(),t=setTimeout(()=>c.abort(),ms);
+  try{const x=await fetch(FONTE,{signal:c.signal,cache});if(!x.ok)return'';const h=await x.text();return h.includes('</html>')&&h.includes('window.tavoli=')?h:''}catch{return''}finally{clearTimeout(t)}
+}
+function monta(h){
+  const d=new DOMParser().parseFromString(h,'text/html'),old=window.tavoli;
+  try{window.tavoliStato=old?old.stato():null;old?.spegni()}catch{}
+  window.tavoli=null;subs.length=0;
+  document.querySelectorAll('[data-app]').forEach(e=>e.remove());
+  const copia=(e,dove)=>{const n=document.createElement(e.tagName);for(const a of e.attributes)n.setAttribute(a.name,a.value);n.textContent=e.textContent;n.setAttribute('data-app','');dove.append(n)};
+  const js=[...d.querySelectorAll('script')];js.forEach(e=>e.remove());
+  d.head.querySelectorAll('style,link').forEach(e=>copia(e,document.head));
+  document.body.className=d.body.className;document.body.innerHTML=d.body.innerHTML;
+  js.forEach(e=>copia(e,document.body));
+  montata=h;return!!window.tavoli;
+}
+const prova=h=>{const prima=montata||RISERVA;if(monta(h))return true;scartata=h;monta(prima===h?RISERVA:prima);return false};
+async function controlla(){
+  if(document.hidden||Date.now()-controllo<20000)return;controllo=Date.now();
+  const h=await scarica(15000,'no-cache');if(h&&h!==montata&&h!==scartata)nuova=h;
+}
+const cambia=()=>{if(nuova&&!saving&&!queue.length&&window.tavoli?.libera()){const h=nuova;nuova='';prova(h)}};
+['pointerdown','keydown','wheel','touchmove'].forEach(e=>document.addEventListener(e,()=>tocco=Date.now(),{passive:true,capture:true}));
+document.addEventListener('visibilitychange',async()=>{if(document.hidden)return;poll();await controlla();cambia()});
+setInterval(controlla,300000);setInterval(()=>{if(Date.now()-tocco>120000)cambia()},5000);
+scarica(5000).then(h=>prova(h||RISERVA));
+}
+</script></body></html>
