@@ -10,7 +10,7 @@ cambia(font[0], `<meta name="robots" content="noindex"><meta name="referrer" con
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Tavoli">
 <link rel="apple-touch-icon" href="/icona-180.png"><link rel="icon" href="/icona-192.png"><link rel="manifest" href="__BASE__/manifest.webmanifest">
 <style>@font-face{font-family:"Yeseva One";src:url(/yeseva.woff2) format("woff2");font-display:swap}@font-face{font-family:Figtree;font-weight:300 900;src:url(/figtree.woff2) format("woff2");font-display:swap}</style>`);
-cambia('<script>\n{\n', '<script>\n' + leggi('ponte.js') + '</script>\n<script>\n{\n');
+cambia('<script>\n{\n', '<script>\n' + leggi('ponte.js') + leggi('invito.js') + '</script>\n<script>\n{\n');
 const ver = createHash('sha256').update(html).digest('hex').slice(0, 12);
 html = html.replaceAll('__VERSIONE__', ver);
 mkdirSync(new URL('pubblico/', qui), { recursive: true });
