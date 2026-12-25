@@ -1,0 +1,4 @@
+node_modules/
+.wrangler/
+cloudflare/pubblico/
+cloudflare/versione.js

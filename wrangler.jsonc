@@ -1,0 +1,13 @@
+{
+  "name": "tavoli-matrimonio",
+  "main": "cloudflare/server.js",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "preview_urls": false,
+  "build": { "command": "node cloudflare/costruisci.mjs" },
+  "assets": { "directory": "cloudflare/pubblico", "binding": "FILE" },
+  "durable_objects": { "bindings": [{ "name": "SALA", "class_name": "Sala" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Sala"] }],
+  // impronta SHA-256 della chiave che sta nel link: la chiave vera non va mai scritta qui
+  "vars": { "IMPRONTA": "f23125f815b6615bf8c71cdd74f2eff2bba7943029e62007a0d9abbc044c7f57" }
+}
