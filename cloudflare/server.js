@@ -7,7 +7,7 @@ const impronta = async t => [...new Uint8Array(await crypto.subtle.digest('SHA-2
 
 export default {
   async fetch(req, env) {
-    const url = new URL(req.url), m = url.pathname.match(/^\/t\/([\w-]{10,60})(\/dati|\/manifest\.webmanifest)?\/?$/);
+    const url = new URL(req.url), m = url.pathname.match(/^\/t\/([\w-]{10,60})(\/dati|\/sfondo\.jpg|\/manifest\.webmanifest)?\/?$/);
     if (!m || await impronta(m[1]) !== env.IMPRONTA) return testo('Pagina non trovata: controlla di aver copiato tutto il link.', 404);
     const base = '/t/' + m[1];
     if (m[2] === '/dati') {
@@ -15,6 +15,11 @@ export default {
       const origine = req.headers.get('origin');
       if (origine && new URL(origine).host !== url.host) return testo('Non permesso.', 403);
       return env.SALA.get(env.SALA.idFromName('sala')).fetch(req);
+    }
+    if (m[2] === '/sfondo.jpg') { // la foto e' pubblicata cifrata: si apre solo con la chiave del link
+      const b = await (await env.FILE.fetch(new URL('/sfondo.bin', url))).arrayBuffer();
+      const k = await crypto.subtle.importKey('raw', await crypto.subtle.digest('SHA-256', new TextEncoder().encode('sfondo:' + m[1])), 'AES-GCM', false, ['decrypt']);
+      return new Response(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b.slice(0, 12) }, k, b.slice(12)), { headers: { 'content-type': 'image/jpeg', 'cache-control': 'private, max-age=604800', 'x-content-type-options': 'nosniff' } });
     }
     if (m[2]) return Response.json({ name: 'Tavoli del matrimonio', short_name: 'Tavoli', lang: 'it', start_url: base, scope: base, display: 'standalone', background_color: '#f7cdd6', theme_color: '#6b1235',
       icons: [192, 512].map(n => ({ src: `/icona-${n}.png`, sizes: `${n}x${n}`, type: 'image/png' })) }, { headers: { 'content-type': 'application/manifest+json' } });

@@ -35,6 +35,7 @@ const scrivi=(k,v)=>new Promise((ok,no)=>{coda.push({k,v,ok,no});clearTimeout(ti
 const db={doc:k=>({set:v=>scrivi(k,v),delete:()=>scrivi(k,null)}),
   collection:c=>({onSnapshot(f){const g=()=>f({docs:Object.keys(docs).filter(k=>k.startsWith(c+'/')).map(k=>({id:k.slice(c.length+1),data:()=>docs[k]})),metadata:{fromCache:false}});subs.push(g);if(pronto)g()}})};
 const downloads={async save({filename,data}){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type:'text/csv;charset=utf-8'}));a.download=filename;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),9000)}};
+window.tavoli3D='/sala3d.js?v=__TRED__';window.tavoliSfondo=base+'/sfondo.jpg?v=__FOTO__';
 window.claude={use:async x=>x==='db'?db:x==='downloads'?downloads:null};
 collega();
 }

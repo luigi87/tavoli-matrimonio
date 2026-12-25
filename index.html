@@ -102,6 +102,26 @@ p.h{margin:0;font-size:15px;color:var(--soft)}
 .t.u.over .long{background-color:var(--lemon)}
 .u .mid{background:var(--cloth);color:var(--ink);border-radius:16px;padding:6px 14px}
 .t.u.over .mid{background:var(--lemon);color:#3a0a1f}
+/* vista d'insieme: pianta e 3D */
+#see{display:block;margin:0 auto 18px;background:var(--wine);color:#fff}
+#dMap{width:100vw;height:100dvh;max-width:none;max-height:none;border-radius:0;padding:0;background:var(--room);overflow:hidden}
+#dMap[open]{display:flex;flex-direction:column}
+.mh{display:flex;gap:6px;align-items:center;padding:calc(8px + env(safe-area-inset-top)) 10px 8px;background:var(--wine);color:#fff;flex:none}
+.mh button{background:#ffffff22;color:#fff;padding:0 14px}.mh [aria-pressed=true]{background:var(--lemon);color:#3a0a1f}.mh .sp{flex:1}
+#mBox{flex:1;min-height:0;position:relative;padding:8px}#mBox.d3{padding:0}
+#mBox svg{display:block;width:100%;height:100%;touch-action:manipulation}
+#mWho{flex:none;min-height:44px;display:flex;align-items:center;justify-content:center;text-align:center;padding:4px 14px;font-weight:600;background:var(--panel)}
+#mLeg{flex:none;display:flex;gap:6px;overflow-x:auto;padding:6px 10px calc(8px + env(safe-area-inset-bottom));background:var(--panel)}
+#mLeg button{flex:none;display:flex;align-items:center;gap:7px;padding:0 12px;font-size:14px}#mLeg [aria-pressed=true]{box-shadow:inset 0 0 0 2.5px var(--ink)}
+.dot{width:16px;height:16px;border-radius:50%;background:var(--c);flex:none}
+.pt{fill:var(--cloth);stroke:var(--line);stroke-width:.03}.pn{font:600 .26px Figtree,sans-serif;fill:currentColor}.pi{font:700 .23px Figtree,sans-serif;fill:#2d0717;text-anchor:middle}
+.pe{fill:none;stroke:currentColor;stroke-opacity:.45;stroke-width:.03;stroke-dasharray:.08 .07}.pe+.pi{fill:currentColor;font-weight:400}
+.ph{font:400 .5px "Yeseva One",serif;fill:var(--ink);text-anchor:middle}.off{opacity:.16}.on circle{stroke:#3a0a1f;stroke-width:.08}
+#stampa{display:none}
+@media print{@page{size:A4 portrait;margin:8mm}html,body{height:auto;overflow:visible;background:#fff;display:block}body>*:not(#stampa){display:none!important}
+#stampa{display:block;color:#3a0a1f;--cloth:#fff;--line:#8a6a74;--ink:#3a0a1f;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+#stampa h2{text-align:center;font-size:22px;margin:0 0 2mm}#stampa svg{display:block;width:100%;height:248mm}
+#stampa p{margin:2mm 0 0;display:flex;flex-wrap:wrap;gap:1mm 5mm;justify-content:center;font-size:12px}#stampa p span{display:flex;gap:1.5mm;align-items:center}}
 @media(max-width:640px){
 .imp .long b{font-size:15px;overflow-wrap:normal}.imp .mid{padding:10px 0}
 .u .base .s{padding-inline:0;font-size:12px;letter-spacing:-.2px}
@@ -140,11 +160,13 @@ header{padding:8px 10px;gap:6px}header p{font-size:13px}header .txt{display:none
 <div class="two"><label id="sNl" hidden>Tavoli da creare<input id="sN" type="number" min="0" max="80" placeholder="Automatico"></label>
 <label>Posti per tavolo<input id="sS" type="number" min="1" max="400" placeholder="Automatico"></label></div>
 <div class="act"><button class="del" type="button" id="demo">Prova con nomi inventati</button><button class="main">Prepara la sala</button></div></form></div>
+<button id="see" hidden>Guarda tutta la sala</button>
 <div id="tables"></div></section></main>
 <div id="bar" hidden></div><div id="toast" role="status" aria-live="polite" hidden></div>
 <datalist id="groups"></datalist>
 
 <dialog id="dMenu"><h2>Menu</h2><div id="menu">
+<button data-m="map">Guarda tutta la sala: pianta e 3D</button>
 <button class="edit" data-m="guest">Aggiungi un invitato</button>
 <button class="edit" data-m="import">Incolla una lista di invitati</button>
 <button class="edit" data-m="table">Aggiungi un tavolo</button>
@@ -177,6 +199,10 @@ header{padding:8px 10px;gap:6px}header p{font-size:13px}header .txt{display:none
 
 <dialog id="dVer"><h2>Versioni salvate</h2><form id="fVer" class="edit"><label>Salva la disposizione di adesso con un nome<input id="vName" maxlength="40" placeholder="Es. Prova 1" autocomplete="off" required></label>
 <div class="act"><button class="main">Salva versione</button></div></form><div id="vList"></div><div class="act"><button type="button" data-x>Chiudi</button></div></dialog>
+
+<dialog id="dMap" aria-label="Vista della sala"><div class="mh"><button id="m2" aria-pressed="true">Pianta</button><button id="m3" aria-pressed="false">3D</button><span class="sp"></span><button id="mP">Stampa</button><button data-x aria-label="Chiudi">✕</button></div>
+<div id="mBox"></div><div id="mWho" role="status"></div><div id="mLeg" role="group" aria-label="Gruppi"></div></dialog>
+<div id="stampa"></div>
 
 <dialog id="dAsk"><h2 id="aH"></h2><p id="aP"></p><div class="act"><button data-x>No, torna indietro</button><button class="main" id="aY"></button></div></dialog>
 
@@ -310,6 +336,7 @@ function render(){
     ||(ready&&!empty?'<p>Nessun tavolo: aggiungine uno dal menu.</p>':'');
   const b=$('bar'),ids=[...sel];b.hidden=!ids.length;
   if(ids.length)b.innerHTML=`<span>${ids.length===1?E(G.get(ids[0]).name):ids.length+' selezionati'}: tocca un tavolo</span>${ids.length===1?'<button data-b="edit" data-k="b1">Modifica</button>':''}${ids.length===2&&ids.some(i=>pos.has(i))?'<button data-b="swap" data-k="b2">Scambia</button>':''}${ids.some(i=>pos.has(i))?'<button data-b="off" data-k="b3">Togli dal tavolo</button>':''}<button data-b="x" data-k="b4" aria-label="Annulla selezione">✕</button>`;
+  $('see').hidden=!ready||!T.size;if($('dMap').open)drawMap();
   if($('dVer').open)drawVer();
   if(f)[...document.querySelectorAll('[data-k]')].find(e=>e.dataset.k===f)?.focus({preventScroll:true});
 }
@@ -453,11 +480,66 @@ function restore(id,v){
   sel.clear();commit(ch);$('dVer').close();say(`Ripristinata “${v.name}”`);
 }
 
+/* ---- vista d'insieme: misure in metri, uguali per la pianta e per il 3D ---- */
+let mSel=null,mGrp=null,d3=null,d3on=false,mGeo=null;
+function forma(t,n,largo){ // tavoli (rettangoli o cerchio) e posti; dx,dy = verso il tavolo
+  const P=.62,A=1,C=.42,s=[],r=[],lato=(i,x,y,dx,dy)=>s[i]={x,y,dx,dy};let tondo=null;
+  if(t.shape==='u'&&n>=14){
+    const left=2*Math.ceil((n-6)/4),W=2*A+(largo?6.4:3.4),L=left/2*P+.35;
+    r.push({x:0,y:0,w:W,h:A},{x:0,y:A,w:A,h:L},{x:W-A,y:A,w:A,h:L});
+    for(let i=0;i<n;i++){if(i<6){lato(i,(i+.5)*W/6,-C,0,1);continue}
+      const j=i-6,l=j<left,x=l?j:j-left,y=A+.5+(x>>1)*P,f=!(x%2);l?lato(i,f?-C:A+C,y,f?1:-1,0):lato(i,f?W+C:W-A-C,y,f?-1:1,0)}
+  }else if(t.shape==='round'&&n<=12){const R=Math.max(.75,n*P/2/Math.PI);tondo={x:0,y:0,r:R};for(let i=0;i<n;i++){const a=i/n*2*Math.PI;lato(i,Math.sin(a)*(R+C),-Math.cos(a)*(R+C),-Math.sin(a),Math.cos(a))}}
+  else{const imp=(t.shape==='imp'||t.shape==='u')&&n>2,rows=Math.ceil((imp?n-2:n)/2),L=rows*P+.2;r.push({x:0,y:0,w:A,h:L});
+    for(let i=0;i<n;i++){if(imp&&i===0)lato(i,A/2,-C,0,1);else if(imp&&i===n-1)lato(i,A/2,L+C,0,-1);
+      else{const k=imp?i-1:i,sx=!(k%2);lato(i,sx?-C:A+C,.1+P/2+(k>>1)*P,sx?1:-1,0)}}}
+  return{s,r,tondo};
+}
+function sala(largo){
+  const {m}=plan(),mx=largo?3:.45,my=largo?1.7:.45,F=tabs().map(t=>{const a=m.get(t.id),f=forma(t,a.length,largo),X=f.s.map(p=>p.x),Y=[...f.s.map(p=>p.y),...f.r.map(q=>q.y+q.h-.3)];
+    return{...f,t,a,x0:Math.min(...X,0)-mx,y0:Math.min(...Y,0)-my-.75,w:Math.max(...X,.5)-Math.min(...X,0)+2*mx,h:Math.max(...Y,.5)-Math.min(...Y,0)+2*my+.75}});
+  const max=Math.max(...F.map(f=>f.w),Math.sqrt(F.reduce((n,f)=>n+f.w*f.h,0)*.8));let x=0,y=0,riga=0,W=0;
+  for(const f of F){if(x&&x+f.w>max+.01){x=0;y+=riga;riga=0}f.ox=x-f.x0;f.oy=y-f.y0;f.tx=x+f.w/2;f.ty=y+.55;x+=f.w;riga=Math.max(riga,f.h);W=Math.max(W,x)}
+  const tav=F.map(f=>({nome:f.t.name,tx:f.tx,ty:f.ty,u:f.r.length===3,r:f.r.map(q=>({...q,x:q.x+f.ox,y:q.y+f.oy})),tondo:f.tondo&&{...f.tondo,x:f.ox,y:f.oy},
+    s:f.s.map((p,i)=>{const id=f.a[i],g=id&&G.get(id);return{...p,x:p.x+f.ox,y:p.y+f.oy,n:i+1,id:id||null,nome:g?g.name:'',sigla:g?ini(g.name):'',nota:g?g.note:'',gruppo:g?g.group:'',colore:g?col(g):null,spenta:mGrp!=null&&(!g||g.group!==mGrp)}})}));
+  return{w:W,h:y+riga,tav};
+}
+function disegna(geo,nomi){
+  const N=v=>+v.toFixed(3),posto=p=>{
+    let t='';if(nomi&&p.nome){const w=p.nome.split(' '),l=[''];for(const x of w){if((l.at(-1)+' '+x).trim().length>17&&l.length<2&&l[0])l.push(x);else l[l.length-1]=(l.at(-1)+' '+x).trim()}
+      const lat=Math.abs(p.dx)>.5,x=p.x-p.dx*.36-(lat?0:-.05),y=p.y-p.dy*.36,anc=p.dx>.5?'end':'start',rot=lat?'':` transform="rotate(${p.dy>0?-32:32} ${N(x)} ${N(y)})"`;
+      t=`<text class="pn" text-anchor="${anc}"${rot}>${l.map((q,i)=>`<tspan x="${N(x)}" y="${N(y+.09+(i-(l.length-1)/2)*.26)}">${E(q)}</tspan>`).join('')}</text>`}
+    return`<g class="${p.spenta?'off':''}${mSel&&p.id===mSel?' on':''}"><circle cx="${N(p.x)}" cy="${N(p.y)}" r=".28" ${p.id?`fill="${p.colore}"`:'class="pe"'}/><text class="pi" x="${N(p.x)}" y="${N(p.y+.08)}">${E(p.id?p.sigla:p.n)}</text>${t}</g>`};
+  return`<svg viewBox="0 0 ${N(geo.w)} ${N(geo.h)}" role="img" aria-label="Pianta della sala">${geo.tav.map(t=>`<text class="ph" x="${N(t.tx)}" y="${N(t.ty)}">${E(t.nome)}</text>${t.u?`<path class="pt" d="M${N(t.r[0].x)} ${N(t.r[0].y)}h${N(t.r[0].w)}v${N(1+t.r[1].h)}h-1v${N(-t.r[1].h)}h${N(2-t.r[0].w)}v${N(t.r[1].h)}h-1z"/>`:t.r.map(q=>`<rect class="pt" x="${N(q.x)}" y="${N(q.y)}" width="${N(q.w)}" height="${N(q.h)}" rx=".12"/>`).join('')}${t.tondo?`<circle class="pt" cx="${N(t.tondo.x)}" cy="${N(t.tondo.y)}" r="${N(t.tondo.r)}"/>`:''}${t.s.map(posto).join('')}`).join('')}</svg>`;
+}
+const chi=p=>!p?'Tocca un posto per vedere chi c’è':p.id?`${p.nome} · posto ${p.n}${p.gruppo?' · '+p.gruppo:''}${p.nota?' · '+p.nota:''}`:`Posto ${p.n} libero`;
+const scegli=p=>{mSel=p?.id||null;$('mWho').textContent=chi(p);drawMap()};
+const gruppi=()=>{const n=new Map(),{pos}=plan();for(const i of pos.keys()){const g=G.get(i).group||'';n.set(g,(n.get(g)||0)+1)}return[...n].sort((a,b)=>!a[0]-!b[0]||cmp(a[0],b[0]))};
+function drawMap(){
+  const b=$('mBox');if(!T.size)return $('dMap').close();
+  $('m2').setAttribute('aria-pressed',!d3on);$('m3').setAttribute('aria-pressed',d3on);$('m3').hidden=!window.tavoli3D;$('mP').hidden=d3on;b.classList.toggle('d3',d3on);
+  $('mLeg').innerHTML=gruppi().map(([g,n])=>`<button data-gr="${E(g)}" aria-pressed="${mGrp===g}"><span class="dot" style="--c:${g?colors.get(g):'#f4e9ec'}"></span>${E(g||'Senza gruppo')} ${n}</button>`).join('');
+  if(d3on){mGeo=sala(false);d3?.aggiorna(mGeo,mSel);return}
+  mGeo=sala(b.clientWidth>=640);b.innerHTML=disegna(mGeo,b.clientWidth>=640);
+}
+const via3=()=>{d3?.chiudi();d3=null;d3on=false;$('mBox').textContent=''};
+function openMap(){mSel=mGrp=null;$('mWho').textContent=chi();$('dMap').showModal();drawMap()}
+$('see').onclick=openMap;$('dMap').addEventListener('close',via3);
+$('m2').onclick=()=>{if(d3on)via3();drawMap()};
+$('m3').onclick=async()=>{if(d3on)return;d3on=true;$('mBox').innerHTML='<p style="text-align:center;padding-top:30vh">Preparo la sala in 3D…</p>';drawMap();
+  try{const M=await import(window.tavoli3D);if(!d3on||d3||!$('dMap').open)return;$('mBox').textContent='';d3=M.monta($('mBox'),mGeo,scegli,window.tavoliSfondo)}
+  catch(e){console.warn(e);via3();drawMap();say('Il 3D non si è aperto. Controlla la connessione e riprova.');$('mWho').textContent='Il 3D non si è aperto su questo dispositivo. Riprova, oppure usa la pianta.'}};
+$('mBox').addEventListener('click',e=>{const v=!d3on&&$('mBox').querySelector('svg');if(!v)return;const q=new DOMPoint(e.clientX,e.clientY).matrixTransform(v.getScreenCTM().inverse());
+  let best=null,d=.75;for(const t of mGeo.tav)for(const p of t.s){const k=Math.hypot(p.x-q.x,p.y-q.y);if(k<d){d=k;best=p}}scegli(best)});
+$('mLeg').onclick=e=>{const g=e.target.closest('[data-gr]');if(!g)return;mGrp=mGrp===g.dataset.gr?null:g.dataset.gr;const x=$('mLeg').scrollLeft;drawMap();$('mLeg').scrollLeft=x};
+$('mP').onclick=()=>{const g=mGrp,x=mSel;mGrp=mSel=null;$('stampa').innerHTML=`<h2>Tavoli del matrimonio</h2>${disegna(sala(true),true)}<p>${gruppi().filter(q=>q[0]).map(([q,n])=>`<span><i class="dot" style="--c:${colors.get(q)}"></i>${E(q)} (${n})</span>`).join('')}</p>`;mGrp=g;mSel=x;window.print()};
+addEventListener('resize',()=>{if($('dMap').open&&!d3on)drawMap()},{signal:spegni.signal});
+
 /* ---- menu ed elenco ---- */
 const lines=()=>{const {m,pos}=plan();return{t:tabs().map(t=>({n:t.name,seats:t.seats,g:m.get(t.id).map((x,i)=>x&&{i:i+1,...G.get(x)}).filter(Boolean)})),u:[...G].filter(([i,g])=>g.st!=='no'&&!pos.has(i)).map(x=>x[1])}};
 const text=()=>{const {t,u}=lines(),p=g=>'- '+g.name+(g.note?` (${g.note})`:'');return[...t.map(t=>`${t.n} (${t.g.length} su ${t.seats})\n${t.g.map(p).join('\n')}`),...(u.length?['Da sistemare\n'+u.map(p).join('\n')]:[])].join('\n\n')};
 const q1=s=>{s=String(s??'');if(/^[=+\-@]/.test(s))s="'"+s;return'"'+s.replace(/"/g,'""')+'"'};
-const acts={guest:()=>openGuest(),import:()=>$('dImp').showModal(),table:()=>openTable(),ver:()=>{vOpen=null;drawVer();$('dVer').showModal()},auto,x(){},
+const acts={guest:()=>openGuest(),import:()=>$('dImp').showModal(),table:()=>openTable(),ver:()=>{vOpen=null;drawVer();$('dVer').showModal()},auto,map:()=>openMap(),x(){},
   copy:()=>(window.copyText?copyText(text()):navigator.clipboard.writeText(text())).then(()=>say('Elenco copiato: incollalo dove vuoi.'),()=>say('Il browser non ha permesso la copia.')),
   csv:()=>{const {t,u}=lines();dl.save({filename:'tavoli-matrimonio.csv',data:'\ufeff'+[['Tavolo','Posto','Nome','Gruppo','Note','Presenza'],...t.flatMap(t=>t.g.map(g=>[t.n,g.i,g.name,g.group,g.note,g.st==='?'?'In attesa':'Confermata'])),...u.map(g=>['Da sistemare','',g.name,g.group,g.note,g.st==='?'?'In attesa':'Confermata'])].map(r=>r.map(q1).join(';')).join('\r\n')}).then(()=>say('Elenco pronto.'),e=>e.code!=='declined'&&say('Qui non riesco a scaricare: usa “Copia l’elenco”.'))},
   clear:()=>ask('Liberare tutti i posti?','Gli invitati tornano nella lista, i tavoli restano. Puoi annullare subito dopo.','Libera i posti',()=>commit([...G].filter(x=>x[1].t).map(x=>at(x[0],null)))),
@@ -491,7 +573,7 @@ async function boot(){
 const prima=window.tavoliStato;window.tavoliStato=null;
 if(prima){tab=prima.tab;$('q').value=prima.q;$('side').classList.toggle('big',prima.big)}
 window.tavoli={
-  spegni:()=>spegni.abort(),
+  spegni:()=>{d3?.chiudi();spegni.abort()},
   libera:()=>!drag&&!sel.size&&!pend.size&&!$('sText').value&&!document.querySelector('dialog[open]')&&document.activeElement?.id!=='q',
   stato:()=>({tab,q:$('q').value,big:$('side').classList.contains('big'),top:$('room').scrollTop,lista:$('list').scrollTop})};
 render();boot().then(()=>{if(prima)setTimeout(()=>{$('room').scrollTop=prima.top;$('list').scrollTop=prima.lista},120)});
