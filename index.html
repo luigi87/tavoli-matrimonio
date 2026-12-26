@@ -127,7 +127,9 @@ p.h{margin:0;font-size:15px;color:var(--soft)}
 .u .base .s{padding-inline:0;font-size:12px;letter-spacing:-.2px}
 main{flex-direction:column-reverse}
 #side{width:100%;height:38%;border-radius:20px 20px 0 0;box-shadow:0 -5px 0 var(--shade)}
-#side.big{height:72%}
+#side.big{height:72%}#side.mini{height:var(--mini,132px)}
+#side:not(.tira){transition:height .22s ease-out}
+.tools{touch-action:none;position:relative}.tools::before{content:"";justify-self:center;width:44px;height:5px;border-radius:3px;background:var(--line)}
 .fresh #side{display:none}
 .tools{padding:8px 10px 6px}.tabs button{padding:0 6px;font-size:14px}
 #list{padding:0 10px 70px}
@@ -137,7 +139,7 @@ header{padding:8px 10px;gap:6px}header p{font-size:13px}header .txt{display:none
 #room{padding:14px 10px 30px}
 }
 @media(min-width:641px){#size{display:none}}
-@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
+@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}#side{transition:none!important}}
 </style></head><body class="fresh">
 <header><h1>Tavoli del matrimonio<p id="sum">Apro i tuoi dati…</p></h1>
 <button class="ic edit" id="undo" aria-label="Annulla" title="Annulla" disabled>↶</button>
@@ -350,7 +352,8 @@ function begin(){
   document.querySelectorAll('.g').forEach(e=>d.ids.includes(e.dataset.g)&&e.classList.add('drag'));
   if(d.touch&&navigator.vibrate)try{navigator.vibrate(12)}catch{}
   track();const loop=()=>{if(!drag?.on)return;const r=$('room').getBoundingClientRect(),z=56;
-    if(drag.x>r.left&&drag.x<r.right){if(drag.y<r.top+z&&drag.y>r.top-60)$('room').scrollTop-=14;else if(drag.y>r.bottom-z&&drag.y<r.bottom+(drag.touch?0:40))$('room').scrollTop+=14}
+    const lato=drag.x>r.left&&drag.x<r.right?drag.y<r.top+z&&drag.y>r.top-60?-1:drag.y>r.bottom-z&&drag.y<r.bottom+(drag.touch?0:40)?1:0:0;
+    if(lato!==drag.lato){drag.lato=lato;drag.da=performance.now()}if(lato&&performance.now()-drag.da>(drag.touch?450:150))$('room').scrollTop+=lato*(drag.touch?9:14);
     track();raf=requestAnimationFrame(loop)};raf=requestAnimationFrame(loop);
 }
 function track(){const d=drag;d.h.style.transform=`translate(${Math.min(d.x-26,innerWidth-d.h.offsetWidth-4)}px,${d.y-(d.touch?66:26)}px)`;
@@ -400,8 +403,24 @@ $('bar').onclick=e=>{const a=e.target.dataset.b,ids=[...sel];if(!a)return;
   else if(a==='swap'){const {pos}=plan(),[x,y]=ids,p=pos.get(x),r=pos.get(y);if(ids.some(i=>G.get(i).st==='no'))return say('Uno dei due non viene: cambia prima la presenza.');sel.clear();commit([r?at(x,r.t,r.s):at(x,null),p?at(y,p.t,p.s):at(y,null)])}
   else{sel.clear();render()}};
 $('tabU').onclick=()=>{tab='u';render()};$('tabA').onclick=()=>{tab='a';render()};
-$('size').onclick=()=>$('side').classList.toggle('big');
-$('q').oninput=()=>render();
+/* pannello invitati sul telefono: si trascina con il dito tra piccolo, medio e grande */
+const misura=v=>{const c=$('side').classList;$('side').style.setProperty('--mini',document.querySelector('.tools').offsetHeight+4+'px');c.toggle('big',v==='big');c.toggle('mini',v==='mini')},com=()=>['big','mini'].find(x=>$('side').classList.contains(x))||'';
+$('size').onclick=()=>misura(com()==='big'?'':com()==='mini'?'':'big');
+let tira=null;
+$('side').addEventListener('touchstart',e=>{const t=e.touches[0];tira=null;if(e.touches.length>1||innerWidth>640||e.target.closest('input'))return;
+  const su=!!e.target.closest('.tools');if(su||$('list').scrollTop<=0)tira={x:t.clientX,y:t.clientY,su,h:$('side').offsetHeight,on:false,ok:su,ly:t.clientY,lt:e.timeStamp,v:0}},{passive:true});
+$('side').addEventListener('touchmove',e=>{const d=tira;if(!d)return;if(drag?.on||e.touches.length>1){tira=null;fermo();return}
+  const t=e.touches[0],y=t.clientY-d.y,x=t.clientX-d.x;
+  if(!d.ok){if(y>0&&y>Math.abs(x))d.ok=true;else if(x||y){tira=null;return}else return}
+  if(e.cancelable)e.preventDefault();
+  if(!d.on){if(Math.abs(y)<8)return;d.on=true;$('side').classList.add('tira')}
+  const dt=e.timeStamp-d.lt;if(dt>0){d.v=(t.clientY-d.ly)/dt;d.ly=t.clientY;d.lt=e.timeStamp}
+  const m=document.querySelector('main').clientHeight;$('side').style.height=Math.max(document.querySelector('.tools').offsetHeight+4,Math.min(m*.8,d.h-y))+'px'},{passive:false});
+const fermo=()=>{$('side').classList.remove('tira');$('side').style.height=''};
+const molla=e=>{const d=tira;tira=null;if(!d?.on)return;const h=$('side').offsetHeight,m=document.querySelector('main').clientHeight,mini=document.querySelector('.tools').offsetHeight+4,p=[['mini',mini],['',m*.38],['big',m*.72]];
+  const fine=e.type==='touchcancel'||e.timeStamp-d.lt>90?h:h-d.v*180;p.sort((a,b)=>Math.abs(a[1]-fine)-Math.abs(b[1]-fine));misura(p[0][0]);fermo();if(e.cancelable)e.preventDefault()};
+$('side').addEventListener('touchend',molla);$('side').addEventListener('touchcancel',molla);
+$('q').oninput=()=>render();$('q').addEventListener('focus',()=>{if(com()==='mini')misura('')});
 
 /* ---- finestre ---- */
 document.querySelectorAll('dialog').forEach(d=>d.addEventListener('click',e=>{if(e.target===d&&d.id==='dMenu'||e.target.dataset.x!=null)d.close()}));
@@ -571,11 +590,11 @@ async function boot(){
 
 /* il ponte (google/ponte.html) monta le versioni nuove senza ricaricare la pagina */
 const prima=window.tavoliStato;window.tavoliStato=null;
-if(prima){tab=prima.tab;$('q').value=prima.q;$('side').classList.toggle('big',prima.big)}
+if(prima){tab=prima.tab;$('q').value=prima.q;misura(prima.dim||(prima.big?'big':''))}
 window.tavoli={
   spegni:()=>{d3?.chiudi();spegni.abort()},
   libera:()=>!drag&&!sel.size&&!pend.size&&!$('sText').value&&!document.querySelector('dialog[open]')&&document.activeElement?.id!=='q',
-  stato:()=>({tab,q:$('q').value,big:$('side').classList.contains('big'),top:$('room').scrollTop,lista:$('list').scrollTop})};
+  stato:()=>({tab,q:$('q').value,dim:com(),top:$('room').scrollTop,lista:$('list').scrollTop})};
 render();boot().then(()=>{if(prima)setTimeout(()=>{$('room').scrollTop=prima.top;$('list').scrollTop=prima.lista},120)});
 }
 </script></body></html>
