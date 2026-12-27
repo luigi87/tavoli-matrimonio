@@ -36,6 +36,7 @@ main{flex:1;display:flex;min-height:0}
 .row{display:flex;align-items:center;gap:10px;width:100%;text-align:left;background:none;border-radius:12px;padding:4px 6px;font-weight:600}
 .row span:last-child{flex:1;overflow-wrap:anywhere;line-height:1.2}
 .row small{display:block;font-weight:400;font-size:13px;color:var(--soft)}
+#gia{width:100%;margin:14px 0 6px;display:flex;justify-content:space-between;align-items:center;border-radius:12px}
 .row.sel{background:var(--lemon);color:#3a0a1f}.row.sel small{color:#3a0a1f}
 .row.no{opacity:.6}.row.no span:last-child{text-decoration:line-through}
 .pl{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;background:var(--c);color:#2d0717;font-weight:700;font-size:14px;flex:none;position:relative;box-shadow:inset -3px -4px 0 #0000001c}
@@ -295,7 +296,7 @@ function auto(){
 
 /* ---- disegno ---- */
 const ini=n=>{const w=n.trim().split(/\s+/);return((w[0]||'')[0]+(w.length>1?w[w.length-1][0]:'')).toUpperCase()};
-let colors=new Map();
+let colors=new Map(),giaOn=false;
 const col=g=>g.group?colors.get(g.group):'#f4e9ec';
 const plate=g=>`<span class="pl${g.st==='?'?' wait':''}" style="--c:${col(g)}">${E(ini(g.name))}${g.note?'<i>!</i>':''}</span>`;
 const hit=(g,q)=>(g.name+' '+(g.group||'')+' '+(g.note||'')).toLocaleLowerCase('it').includes(q);
@@ -315,12 +316,14 @@ function render(){
   $('undo').disabled=!hist.length;$('redo').disabled=!fut.length;
   $('tabU').textContent=`Da sistemare ${un.length}`;$('tabA').textContent=`Tutti ${all.length}`;
   $('tabU').setAttribute('aria-pressed',tab==='u');$('tabA').setAttribute('aria-pressed',tab==='a');
-  const show=(tab==='u'?un:all).filter(g=>!q||hit(g,q)),by=new Map();
+  // in "Tutti" chi ha gia' un posto sta in fondo, in una sezione che si apre; cercando si vedono tutti insieme
+  const gia=tab==='a'&&!q?all.filter(g=>pos.has(g.id)):[],show=(tab==='u'?un:q?all:all.filter(g=>!pos.has(g.id))).filter(g=>!q||hit(g,q)),by=new Map();
   for(const g of show){const k=g.group||'';by.has(k)||by.set(k,[]);by.get(k).push(g)}
-  $('list').innerHTML=[...by].sort((a,b)=>!a[0]-!b[0]||cmp(a[0],b[0])).map(([k,a])=>`<div class="gh"><b>${E(k||'Senza gruppo')} (${a.length})</b><button class="edit" data-k="h${E(k)}" data-grp="${E(k)}">Seleziona</button></div><div class="gg">${a.map(g=>{
-    const p=pos.get(g.id),x=[g.st==='no'?'Non viene':g.st==='?'?'In attesa':'',tab==='a'&&p?T.get(p.t).name:'',g.note].filter(Boolean).join(' · ');
-    return`<button class="g row${sel.has(g.id)?' sel':''}${g.st==='no'?' no':''}" aria-pressed="${sel.has(g.id)}" data-k="r${E(g.id)}" data-g="${E(g.id)}">${plate(g)}<span>${E(g.name)}${x?`<small>${E(x)}</small>`:''}</span></button>`}).join('')}</div>`).join('')
-    ||`<p class="none">${q?'Nessun invitato trovato'+(tab==='u'&&all.some(g=>hit(g,q))?' qui: guarda in “Tutti”.':'.'):all.length?'Tutti hanno un posto.':'Aggiungi gli invitati dal menu.'}</p>`;
+  const riga=g=>{const p=pos.get(g.id),x=[g.st==='no'?'Non viene':g.st==='?'?'In attesa':'',tab==='a'&&p?(T.size>1?T.get(p.t).name+', ':'')+'posto '+(p.s+1):'',g.note].filter(Boolean).join(' · ');
+    return`<button class="g row${sel.has(g.id)?' sel':''}${g.st==='no'?' no':''}" aria-pressed="${sel.has(g.id)}" data-k="r${E(g.id)}" data-g="${E(g.id)}">${plate(g)}<span>${E(g.name)}${x?`<small>${E(x)}</small>`:''}</span></button>`};
+  $('list').innerHTML=([...by].sort((a,b)=>!a[0]-!b[0]||cmp(a[0],b[0])).map(([k,a])=>`<div class="gh"><b>${E(k||'Senza gruppo')} (${a.length})</b><button class="edit" data-k="h${E(k)}" data-grp="${E(k)}">Seleziona</button></div><div class="gg">${a.map(riga).join('')}</div>`).join('')
+    ||`<p class="none">${q?'Nessun invitato trovato'+(tab==='u'&&all.some(g=>hit(g,q))?' qui: guarda in “Tutti”.':'.'):all.length?'Tutti hanno un posto.':'Aggiungi gli invitati dal menu.'}</p>`)
+    +(gia.length?`<button id="gia" data-k="gia" aria-expanded="${giaOn}">Già al tavolo (${gia.length}) <span>${giaOn?'▴':'▾'}</span></button>${giaOn?`<div class="gg">${gia.map(riga).join('')}</div>`:''}`:'');
   const fn={};for(const g of come){const n=g.name.split(/\s+/)[0];fn[n]=(fn[n]||0)+1}
   const short=n=>{if(/^(zi[oa]|nonn[oa])\b|\s(di|ex|con)\s|\(/i.test(n))return n;const w=n.split(/\s+/);return fn[w[0]]>1&&w[1]?w[0]+' '+w[w.length-1][0]+'.':w[0]};
   $('tables').innerHTML=tabs().map(t=>{
@@ -391,7 +394,7 @@ ascolta('click',e=>{if(skip){e.stopPropagation();e.preventDefault();skip=false}}
 document.querySelector('main').addEventListener('click',e=>{
   if(ro)return;const b=e.target.closest('button');if(!b)return;
   if(b.dataset.grp!=null){const q=$('q').value.trim().toLocaleLowerCase('it'),{pos}=plan();
-    const ids=[...G].filter(([id,g])=>(g.group||'')===b.dataset.grp&&g.st!=='no'&&(tab==='a'||!pos.has(id))&&(!q||hit(g,q))).map(x=>x[0]);
+    const ids=[...G].filter(([id,g])=>(g.group||'')===b.dataset.grp&&g.st!=='no'&&(!pos.has(id)||(tab==='a'&&q))&&(!q||hit(g,q))).map(x=>x[0]);
     const on=ids.every(i=>sel.has(i));ids.forEach(i=>on?sel.delete(i):sel.add(i));render()}
   else if(b.dataset.g){sel.has(b.dataset.g)?sel.delete(b.dataset.g):sel.add(b.dataset.g);render()}
   else if(b.dataset.t){if(sel.size)move([...sel],b.dataset.t,b.dataset.s!=null?+b.dataset.s:null);else if(b.dataset.table!=null)openTable(b.dataset.t);else say('Scegli prima un invitato, poi tocca il posto.')}
@@ -402,6 +405,7 @@ $('bar').onclick=e=>{const a=e.target.dataset.b,ids=[...sel];if(!a)return;
   else if(a==='off')move(ids,null);
   else if(a==='swap'){const {pos}=plan(),[x,y]=ids,p=pos.get(x),r=pos.get(y);if(ids.some(i=>G.get(i).st==='no'))return say('Uno dei due non viene: cambia prima la presenza.');sel.clear();commit([r?at(x,r.t,r.s):at(x,null),p?at(y,p.t,p.s):at(y,null)])}
   else{sel.clear();render()}};
+$('list').addEventListener('click',e=>{if(e.target.closest('#gia')){giaOn=!giaOn;render()}});
 $('tabU').onclick=()=>{tab='u';render()};$('tabA').onclick=()=>{tab='a';render()};
 /* pannello invitati sul telefono: si trascina con il dito tra piccolo, medio e grande */
 const misura=v=>{const c=$('side').classList;$('side').style.setProperty('--mini',document.querySelector('.tools').offsetHeight+4+'px');c.toggle('big',v==='big');c.toggle('mini',v==='mini')},com=()=>['big','mini'].find(x=>$('side').classList.contains(x))||'';
