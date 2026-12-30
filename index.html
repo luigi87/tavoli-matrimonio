@@ -65,8 +65,8 @@ main{flex:1;display:flex;min-height:0}
 .drag{opacity:.3}
 #ghost{position:fixed;left:0;top:0;pointer-events:none;z-index:50;display:flex;align-items:center;gap:8px;background:var(--lemon);color:#3a0a1f;border-radius:26px;padding:6px 14px 6px 6px;font-weight:700;box-shadow:0 8px 18px #0005}
 #bar,#toast{position:fixed;left:50%;transform:translateX(-50%);z-index:20;background:#3a0a1f;color:#fff;border-radius:26px;box-shadow:0 6px 18px #0006;max-width:calc(100vw - 20px)}
-#bar{bottom:14px;display:flex;align-items:center;gap:6px;padding:6px 6px 6px 16px;flex-wrap:wrap}
-#bar button{background:#ffffff22;padding:0 12px;font-size:15px}
+#bar{width:max-content;bottom:14px;display:flex;align-items:center;gap:6px;padding:6px 6px 6px 16px;flex-wrap:wrap}
+#bar button{background:#ffffff22;padding:0 12px;font-size:15px}#bar .si{background:var(--lemon);color:#3a0a1f}
 #toast{top:74px;padding:10px 18px;z-index:60;width:max-content}
 dialog{border:0;border-radius:22px;padding:22px;background:var(--panel);color:var(--ink);width:min(500px,calc(100vw - 24px));max-height:calc(100dvh - 24px);overflow-y:auto}
 dialog::backdrop{background:#2b0a19aa}
@@ -278,6 +278,30 @@ function move(ids,t,s){
   }
   sel.clear();render();
 }
+/* fai spazio: chi e' seduto scala di un posto, lungo il giro del tavolo, fino al posto libero piu' vicino */
+function giro(t,n){ // posti nell'ordine in cui si e' vicini; nella U gli sposi (posti 3 e 4) non si muovono mai
+  const r=(a,b,k)=>{const o=[];for(let i=a;k>0?i<b:i>=b;i+=k)o.push(i);return o};
+  if(t.shape==='u'&&n>=14){const l=2*Math.ceil((n-6)/4),d=6+l,k=n-d,f=k-1-(k-1)%2,i=k%2?k-2:k-1;
+    return{c:[1,0,...r(6,d,2),...r(d-1,7,-2),...r(d+1,d+i+1,2),...r(d+f,d,-2),5,4],anello:false}}
+  if(t.shape==='round'&&n<=12)return{c:r(0,n,1),anello:true};
+  if((t.shape==='imp'||t.shape==='u')&&n>2)return{c:[0,...r(2,n-1,2),n-1,...r((n-2)%2?n-2:n-3,1,-2)],anello:true};
+  return{c:[...r(0,n,2),...r(n%2?n-2:n-1,1,-2)],anello:true};
+}
+function spazio(ids,su,accanto){ // accanto=false: il primo prende il posto di "su"; true: si siedono dopo di lui
+  const {m,pos}=plan(),q=pos.get(su);if(!q||ids.includes(su)||ids.some(i=>!G.has(i)||G.get(i).st==='no'))return null;
+  const t=T.get(q.t),{c,anello}=giro(t,t.seats),L=c.map(i=>{const x=m.get(q.t)[i];return ids.includes(x)?null:x}),N=L.length;let p=c.indexOf(q.s);if(p<0)return null;
+  const ix=i=>anello?(i%N+N)%N:i>=0&&i<N?i:-1,buco=v=>{for(let k=1;k<N;k++){const i=ix(p+v*k);if(i<0)return 1/0;if(L[i]===null)return k}return 1/0};
+  for(const [n,id] of ids.entries()){
+    const dx=buco(1),sx=buco(-1),dopo=accanto||n>0;if(dx===1/0&&sx===1/0)return{pieno:t.name};
+    if((dopo?dx-1:dx)<=sx){for(let k=dx;k>(dopo?1:0);k--)L[ix(p+k)]=L[ix(p+k-1)];if(dopo)p=ix(p+1);L[p]=id}
+    else{for(let k=sx;k>0;k--)L[ix(p-k)]=L[ix(p-k+1)];L[p]=id}
+  }
+  const ch=[],mossi=[];L.forEach((x,i)=>{if(!x)return;const a=pos.get(x);if(a?.t!==q.t||a.s!==c[i]){ch.push(at(x,q.t,c[i]));if(!ids.includes(x))mossi.push(x)}});
+  return{ch,mossi:mossi.length,posto:c[L.indexOf(ids[0])]+1};
+}
+const scalano=n=>n?n===1?'si sposta 1 persona':`si spostano in ${n}`:'non si sposta nessuno';
+function faiSpazio(ids,su,accanto){const r=spazio(ids,su,accanto);if(!r)return say('Qui non posso fare spazio.');if(r.pieno)return say(`${r.pieno}: non ci sono posti liberi. Tocca il centro del tavolo per aggiungerne.`);
+  sel.clear();scelta=null;commit(r.ch);render();say(`${ids.length===1?G.get(ids[0]).name+' è al posto '+r.posto:ids.length+' invitati sistemati'}: ${scalano(r.mossi)}. Con ↶ annulli`)}
 function auto(){
   const {m,pos}=plan(),free=new Map([...m].map(([t,a])=>[t,a.flatMap((x,i)=>x?[]:[i])])),by=new Map(),ch=[];
   for(const [id,g] of G)if(g.st!=='no'&&!pos.has(id)){const k=g.group||'';by.has(k)||by.set(k,[]);by.get(k).push(id)}
@@ -296,7 +320,7 @@ function auto(){
 
 /* ---- disegno ---- */
 const ini=n=>{const w=n.trim().split(/\s+/);return((w[0]||'')[0]+(w.length>1?w[w.length-1][0]:'')).toUpperCase()};
-let colors=new Map(),giaOn=false;
+let colors=new Map(),giaOn=false,scelta=null;
 const col=g=>g.group?colors.get(g.group):'#f4e9ec';
 const plate=g=>`<span class="pl${g.st==='?'?' wait':''}" style="--c:${col(g)}">${E(ini(g.name))}${g.note?'<i>!</i>':''}</span>`;
 const hit=(g,q)=>(g.name+' '+(g.group||'')+' '+(g.note||'')).toLocaleLowerCase('it').includes(q);
@@ -339,8 +363,11 @@ function render(){
       return`<div class="t u" data-t="${E(t.id)}"><div class="base">${a.slice(0,6).map(seat).join('')}</div><button class="long top" data-k="t${E(t.id)}" ${T1}>${mid}</button>${arm(2)}${arm(5)}${a.map(seat).slice(6).join('')}</div>`}
     return`<div class="t ${round?'round':imp?'rect imp':'rect'}" data-t="${E(t.id)}" ${round?`style="width:${W}px;height:${W}px"`:''}><button class="${round?'disc':'long'}" ${round?`style="left:${W/2-D/2}px;top:${W/2-D/2}px;width:${D}px;height:${D}px"`:`style="grid-row:${imp?2:1}/span ${rows}"`} data-k="t${E(t.id)}" data-t="${E(t.id)}" data-table>${mid}</button>${a.map(seat).join('')}</div>`}).join('')
     ||(ready&&!empty?'<p>Nessun tavolo: aggiungine uno dal menu.</p>':'');
-  const b=$('bar'),ids=[...sel];b.hidden=!ids.length;
-  if(ids.length)b.innerHTML=`<span>${ids.length===1?E(G.get(ids[0]).name):ids.length+' selezionati'}: tocca un tavolo</span>${ids.length===1?'<button data-b="edit" data-k="b1">Modifica</button>':''}${ids.length===2&&ids.some(i=>pos.has(i))?'<button data-b="swap" data-k="b2">Scambia</button>':''}${ids.some(i=>pos.has(i))?'<button data-b="off" data-k="b3">Togli dal tavolo</button>':''}<button data-b="x" data-k="b4" aria-label="Annulla selezione">✕</button>`;
+  if(scelta&&!(pos.has(scelta.su)&&scelta.ids.every(i=>G.has(i))))scelta=null;
+  const b=$('bar'),ids=[...sel],ultimo=ids.at(-1),r2=ids.length>1&&pos.has(ultimo)?spazio(ids.slice(0,-1),ultimo,true):null;b.hidden=!ids.length&&!scelta;
+  if(scelta){const {ids:w,su}=scelta,r=spazio(w,su,false),uno=w.length===1;
+    b.innerHTML=`<span>${uno?E(G.get(w[0]).name):w.length+' invitati'} al posto di ${E(G.get(su).name)}</span>${r?`<button class="si" data-b="spazio" data-k="c1">Fai spazio${r.pieno?'':` (${scalano(r.mossi)})`}</button>`:''}${uno?'<button data-b="cambio" data-k="c2">Scambia</button>':'<button data-b="liberi" data-k="c2">Usa i posti liberi</button>'}<button data-b="x" data-k="b4" aria-label="Annulla">✕</button>`}
+  else if(ids.length)b.innerHTML=`<span>${ids.length===1?E(G.get(ids[0]).name):ids.length+' selezionati'}: tocca un tavolo</span>${ids.length===1?'<button data-b="edit" data-k="b1">Modifica</button>':''}${ids.length===2&&ids.some(i=>pos.has(i))?'<button data-b="swap" data-k="b2">Scambia</button>':''}${ids.some(i=>pos.has(i))?'<button data-b="off" data-k="b3">Togli dal tavolo</button>':''}${r2?`<button class="si" data-b="accanto" data-k="b5">Metti accanto a${/^a/i.test(G.get(ultimo).name)?'d':''} ${E(G.get(ultimo).name)}</button>`:''}<button data-b="x" data-k="b4" aria-label="Annulla selezione">✕</button>`;
   $('see').hidden=!ready||!T.size;if($('dMap').open)drawMap();
   if($('dVer').open)drawVer();
   if(f)[...document.querySelectorAll('[data-k]')].find(e=>e.dataset.k===f)?.focus({preventScroll:true});
@@ -366,7 +393,7 @@ function end(ok){
   if(!d.on)return;
   cancelAnimationFrame(raf);d.h.remove();const o=over;setOver(null);document.querySelectorAll('.drag').forEach(e=>e.classList.remove('drag'));
   skip=true;setTimeout(()=>skip=false,60);
-  if(ok&&o){if(o.id==='side')move(d.ids,null);else move(d.ids,o.dataset.t,o.dataset.s!=null?+o.dataset.s:null)}
+  if(ok&&o){if(o.id==='side')move(d.ids,null);else if(o.dataset.g&&!d.ids.includes(o.dataset.g)){sel.clear();scelta={ids:d.ids,su:o.dataset.g};render()}else move(d.ids,o.dataset.t,o.dataset.s!=null?+o.dataset.s:null)}
   if(dirty)render();
 }
 ascolta('pointerdown',e=>{
@@ -385,7 +412,7 @@ ascolta('touchmove',e=>{if(drag?.on&&e.cancelable)e.preventDefault()},{passive:f
 ascolta('contextmenu',e=>{if(e.target.closest?.('.g'))e.preventDefault()});
 ascolta('dragstart',e=>e.preventDefault());
 ascolta('keydown',e=>{
-  if(e.key==='Escape'&&!document.querySelector('dialog[open]')){if(drag)end(false);else{sel.clear();render()}}
+  if(e.key==='Escape'&&!document.querySelector('dialog[open]')){if(drag)end(false);else{sel.clear();scelta=null;render()}}
   if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='z'&&!/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)&&!document.querySelector('dialog[open]')){e.preventDefault();$(e.shiftKey?'redo':'undo').click()}
 });
 
@@ -393,6 +420,7 @@ ascolta('keydown',e=>{
 ascolta('click',e=>{if(skip){e.stopPropagation();e.preventDefault();skip=false}},{capture:true});
 document.querySelector('main').addEventListener('click',e=>{
   if(ro)return;const b=e.target.closest('button');if(!b)return;
+  if(scelta){scelta=null;render()}
   if(b.dataset.grp!=null){const q=$('q').value.trim().toLocaleLowerCase('it'),{pos}=plan();
     const ids=[...G].filter(([id,g])=>(g.group||'')===b.dataset.grp&&g.st!=='no'&&(!pos.has(id)||(tab==='a'&&q))&&(!q||hit(g,q))).map(x=>x[0]);
     const on=ids.every(i=>sel.has(i));ids.forEach(i=>on?sel.delete(i):sel.add(i));render()}
@@ -401,6 +429,8 @@ document.querySelector('main').addEventListener('click',e=>{
 });
 document.querySelector('main').addEventListener('dblclick',e=>{const g=e.target.closest('.g');if(g&&!ro){sel.clear();render();openGuest(g.dataset.g)}});
 $('bar').onclick=e=>{const a=e.target.dataset.b,ids=[...sel];if(!a)return;
+  if(scelta){const {ids:w,su}=scelta,p=plan().pos.get(su);if(a==='spazio')return faiSpazio(w,su,false);scelta=null;if(a==='x'||!p)render();else move(w,p.t,p.s);return}
+  if(a==='accanto')return faiSpazio(ids.slice(0,-1),ids.at(-1),true);
   if(a==='edit'){sel.clear();render();openGuest(ids[0])}
   else if(a==='off')move(ids,null);
   else if(a==='swap'){const {pos}=plan(),[x,y]=ids,p=pos.get(x),r=pos.get(y);if(ids.some(i=>G.get(i).st==='no'))return say('Uno dei due non viene: cambia prima la presenza.');sel.clear();commit([r?at(x,r.t,r.s):at(x,null),p?at(y,p.t,p.s):at(y,null)])}
@@ -597,7 +627,7 @@ const prima=window.tavoliStato;window.tavoliStato=null;
 if(prima){tab=prima.tab;$('q').value=prima.q;misura(prima.dim||(prima.big?'big':''))}
 window.tavoli={
   spegni:()=>{d3?.chiudi();spegni.abort()},
-  libera:()=>!drag&&!sel.size&&!pend.size&&!$('sText').value&&!document.querySelector('dialog[open]')&&document.activeElement?.id!=='q',
+  libera:()=>!drag&&!sel.size&&!scelta&&!pend.size&&!$('sText').value&&!document.querySelector('dialog[open]')&&document.activeElement?.id!=='q',
   stato:()=>({tab,q:$('q').value,dim:com(),top:$('room').scrollTop,lista:$('list').scrollTop})};
 render();boot().then(()=>{if(prima)setTimeout(()=>{$('room').scrollTop=prima.top;$('list').scrollTop=prima.lista},120)});
 }
