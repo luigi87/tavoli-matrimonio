@@ -84,15 +84,16 @@ export function monta(el, geo, scegli, foto) {
     tanti(g, new THREE.IcosahedronGeometry(.95, 1), mat('#7f9a4c', { flatShading: true }), ch); tanti(g, new THREE.SphereGeometry(.09, 8, 6), mat('#ffd02e'), li, false);
     scatola(g, mat('#6fc4cf', { roughness: .15 }), LX * .8, .03, 1.8, 0, -.03, z0 - 2.4, false);
     // tavoli, tovaglie, runner
-    const tela = mat('#fffdf8'), foglie = [], limoni = [], candele = [], fiamme = [], fiori = [];
-    const runner = (x0, z0, x1, z1) => {
+    const bianca = mat('#fffdf8'), gialla = mat('#ffe08a'), foglie = [], limoni = [], candele = [], fiamme = [], fiori = [];
+    const runner = (x0, z0, x1, z1, bimbi) => {
       const L = Math.hypot(x1 - x0, z1 - z0), dx = (x1 - x0) / L, dz = (z1 - z0) / L, a = Math.atan2(dx, dz);
       for (let d = 0; d < L; d += .075) { const k = (caso() - .5) * .2; foglie.push([x0 + dx * d + dz * k, H + .035 + caso() * .03, z0 + dz * d - dx * k, a + (caso() - .5) * 2.4, (caso() - .5) * .5, 0, .8 + caso() * .5]); }
-      for (let d = .3, i = 0; d < L; d += .42, i++) { const X = x0 + dx * d, Z = z0 + dz * d, k = i % 2 ? .07 : -.07; if (i % 3 === 1) { candele.push([X, H + .11, Z]); fiamme.push([X, H + .25, Z]); } else if (i % 3) fiori.push([X + dz * k, H + .07, Z - dx * k]); else limoni.push([X + dz * k, H + .065, Z - dx * k, caso() * 6]); }
+      for (let d = .3, i = 0; d < L; d += .42, i++) { const X = x0 + dx * d, Z = z0 + dz * d, k = i % 2 ? .07 : -.07; if (i % 3 === 1 && !bimbi) { candele.push([X, H + .11, Z]); fiamme.push([X, H + .25, Z]); } else if (i % 3) fiori.push([X + dz * k, H + .07, Z - dx * k]); else limoni.push([X + dz * k, H + .065, Z - dx * k, caso() * 6]); }
     };
     for (const t of geo.tav) {
+      const tela = t.bimbi ? gialla : bianca;
       for (const q of t.r) { const X = q.x + q.w / 2 - cx, Z = q.y + q.h / 2 - cz; scatola(g, tela, q.w - .1, H - .04, q.h - (t.u && q !== t.r[0] ? 0 : .1), X, H / 2, Z); scatola(g, tela, q.w, .04, q.h, X, H - .01, Z);
-        if (q.w > q.h) runner(q.x + .2 - cx, Z, q.x + q.w - .2 - cx, Z); else runner(X, q.y + (t.u ? 0 : .15) - cz, X, q.y + q.h - .15 - cz); }
+        if (q.w > q.h) runner(q.x + .2 - cx, Z, q.x + q.w - .2 - cx, Z, t.bimbi); else runner(X, q.y + (t.u ? 0 : .15) - cz, X, q.y + q.h - .15 - cz); }
       if (t.tondo) { const q = new THREE.Mesh(new THREE.CylinderGeometry(t.tondo.r, t.tondo.r * .97, H, 40), tela); q.position.set(t.tondo.x - cx, H / 2, t.tondo.y - cz); q.castShadow = q.receiveShadow = true; g.add(q); runner(q.position.x - .3, q.position.z, q.position.x + .3, q.position.z); }
     }
     const fg = new THREE.SphereGeometry(.05, 6, 4); fg.scale(.45, .16, 1.25); tanti(g, fg, mat('#5f7a50'), foglie, false);
